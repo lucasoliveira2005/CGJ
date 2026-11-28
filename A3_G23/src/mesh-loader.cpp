@@ -11,6 +11,7 @@
 
 #include "../mgl/mgl.hpp" // IWYU pragma: keep
 #include "sceneNode.hpp"  // IWYU pragma: keep
+#include "orbital.hpp"
 
 #include <memory>
 #include <vector>
@@ -22,6 +23,10 @@ class MyApp : public mgl::App
 public:
   void initCallback(GLFWwindow *win) override;
   void displayCallback(GLFWwindow *win, double elapsed) override;
+  void mouseButtonCallback(GLFWwindow *win, int button, int action, int mods) override;
+  void cursorCallback(GLFWwindow *win, double xpos, double ypos) override;
+  void scrollCallback(GLFWwindow *win, double xoffset, double yoffset) override;
+  void keyCallback(GLFWwindow *win, int key, int scancode, int action, int mods) override;
 
 private:
   const GLuint UBO_BP = 0;
@@ -34,6 +39,8 @@ private:
   // scene graph
   std::unique_ptr<SceneNode> root;
   std::vector<SceneNode *> pieceNodes;
+  OrbitalCamera cameras[2] = {OrbitalCamera(glm::vec3(0.0f)), OrbitalCamera(glm::vec3(0.0f))};
+  int activeCamera = 0;
 
   void createMeshes();
   void createShaderPrograms();
@@ -151,8 +158,8 @@ const glm::mat4 ProjectionMatrix2 =
 void MyApp::createCamera()
 {
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
-  Camera->setViewMatrix(ViewMatrix1);
-  Camera->setProjectionMatrix(ProjectionMatrix2);
+  Camera->setViewMatrix(cameras[activeCamera].getViewMatrix());
+  Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix());
 }
 
 /////////////////////////////////////////////////////////////////////////// DRAW
@@ -164,6 +171,8 @@ void MyApp::drawScene()
   // Shaders->bind();
   ModelMatrix = glm::mat4(1.0f);
 
+  Camera->setViewMatrix(cameras[activeCamera].getViewMatrix());
+  Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix());
   if (root)
   {
     root->draw();
@@ -184,6 +193,48 @@ void MyApp::displayCallback(GLFWwindow *win [[maybe_unused]],
                             double elapsed [[maybe_unused]])
 {
   drawScene();
+}
+
+void MyApp::mouseButtonCallback(GLFWwindow *win [[maybe_unused]],
+                                int button [[maybe_unused]],
+                                int action [[maybe_unused]],
+                                int mods [[maybe_unused]]) {
+  if (button == GLFW_MOUSE_BUTTON_RIGHT) {
+    if (action == GLFW_PRESS) {
+      double xpos, ypos;
+      glfwGetCursorPos(win, &xpos, &ypos);
+      cameras[activeCamera].startRotation(xpos, ypos);
+    } else if (action == GLFW_RELEASE) {
+      cameras[activeCamera].stopRotation();
+    }
+  }
+}
+
+void MyApp::cursorCallback(GLFWwindow *win [[maybe_unused]],
+                           double xpos [[maybe_unused]],
+                           double ypos [[maybe_unused]]) {
+  cameras[activeCamera].updateCursor(xpos, ypos);
+}
+
+void MyApp::scrollCallback(GLFWwindow *win [[maybe_unused]],
+                           double xoffset [[maybe_unused]],
+                           double yoffset [[maybe_unused]]) {
+  cameras[activeCamera].zoom(static_cast<float>(yoffset));
+}
+
+void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
+                 int key [[maybe_unused]],
+                 int scancode [[maybe_unused]],
+                 int action [[maybe_unused]],
+                 int mods [[maybe_unused]]) {
+  if (key == GLFW_KEY_P && action == GLFW_PRESS) {
+    cameras[activeCamera].toggleProjection();
+  }
+  else if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+    cameras[activeCamera].stopRotation();
+    
+    activeCamera ^= 1;
+  }
 }
 
 /////////////////////////////////////////////////////////////////////////// MAIN
