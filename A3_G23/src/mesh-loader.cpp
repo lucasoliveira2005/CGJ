@@ -10,12 +10,15 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 #include "../mgl/mgl.hpp" // IWYU pragma: keep
+#include "sceneNode.hpp"  // IWYU pragma: keep
 
 #include <memory>
+#include <vector>
 
 ////////////////////////////////////////////////////////////////////////// MYAPP
 
-class MyApp : public mgl::App {
+class MyApp : public mgl::App
+{
 public:
   void initCallback(GLFWwindow *win) override;
   void displayCallback(GLFWwindow *win, double elapsed) override;
@@ -26,52 +29,79 @@ private:
   std::unique_ptr<mgl::ShaderProgram> Shaders;
   std::unique_ptr<mgl::Camera> Camera;
   GLint ModelMatrixId = -1;
-  std::unique_ptr<mgl::Mesh> Mesh;
+  std::vector<std::unique_ptr<mgl::Mesh>> meshes;
+
+  // scene graph
+  std::unique_ptr<SceneNode> root;
+  std::vector<SceneNode *> pieceNodes;
 
   void createMeshes();
   void createShaderPrograms();
+  void createSceneGraph();
   void createCamera();
   void drawScene();
 };
 
 ///////////////////////////////////////////////////////////////////////// MESHES
 
-void MyApp::createMeshes() {
+void MyApp::createMeshes()
+{
   std::string mesh_dir = "../../A3_G23/assets/";
-  // std::string mesh_file = "cube-v.obj";
-  // std::string mesh_file = "cube-vn-flat.obj";
-  // std::string mesh_file = "cube-vn-smooth.obj";
-  // std::string mesh_file = "cube-vt.obj";
-  // std::string mesh_file = "cube-vt2.obj";
-  // std::string mesh_file = "torus-vtn-flat.obj";
-  // std::string mesh_file = "torus-vtn-smooth.obj";
-  // std::string mesh_file = "suzanne-vtn-flat.obj";
-  // std::string mesh_file = "suzanne-vtn-smooth.obj";
-  // std::string mesh_file = "teapot-vn-flat.obj";
-  // std::string mesh_file = "teapot-vn-smooth.obj";
-  // std::string mesh_file = "bunny-vn-flat.obj";
-  // std::string mesh_file = "bunny-vn-smooth.obj";
-  //std::string mesh_file = "monkey-torus-vtn-flat.obj";
-  std::string mesh_file = "triangleBig.obj";
-  std::string mesh_fullname = mesh_dir + mesh_file;
 
-  Mesh = std::make_unique<mgl::Mesh>();
-  Mesh->joinIdenticalVertices();
-  Mesh->create(mesh_fullname);
+  std::vector<std::string> mesh_files = {
+      "triangle1.obj",
+      "triangle2.obj",
+      "parallelogram3a.obj",
+      "triangle4.obj",
+      "square5.obj",
+      "triangle6.obj",
+      "triangle7.obj",
+  };
+
+  for (const std::string &mesh_file : mesh_files)
+  {
+    std::string mesh_fullname = mesh_dir + mesh_file;
+
+    auto newMesh = std::make_unique<mgl::Mesh>();
+    newMesh->joinIdenticalVertices();
+    newMesh->create(mesh_fullname);
+
+    meshes.push_back(std::move(newMesh));
+  }
 }
 
 ///////////////////////////////////////////////////////////////////////// SHADER
 
-void MyApp::createShaderPrograms() {
+void MyApp::createShaderPrograms()
+{
   Shaders = std::make_unique<mgl::ShaderProgram>();
   Shaders->addShader(GL_VERTEX_SHADER, "cube-vs.glsl");
   Shaders->addShader(GL_FRAGMENT_SHADER, "cube-fs.glsl");
 
   Shaders->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
-  if (Mesh->hasNormals()) {
+
+  bool hasAnyNormals = false;
+  bool hasAnyTexcoords = false;
+
+  for (const auto &mesh : meshes)
+  {
+    if (mesh->hasNormals())
+    {
+      hasAnyNormals = true;
+    }
+    if (mesh->hasTexcoords())
+    {
+      hasAnyTexcoords = true;
+    }
+  }
+
+  if (hasAnyNormals)
+  {
     Shaders->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);
   }
-  if (Mesh->hasTexcoords()) {
+
+  if (hasAnyTexcoords)
+  {
     Shaders->addAttribute(mgl::TEXCOORD_ATTRIBUTE, mgl::Mesh::TEXCOORD);
   }
 
@@ -82,11 +112,27 @@ void MyApp::createShaderPrograms() {
   ModelMatrixId = Shaders->Uniforms[mgl::MODEL_MATRIX].index;
 }
 
+///////////////////////////////////////////////////////////////////////// SCENE GRAPH
+
+void MyApp::createSceneGraph()
+{
+  root = std::make_unique<SceneNode>();
+
+  for (size_t i = 0; i < meshes.size(); i++)
+  {
+    auto node = std::make_unique<SceneNode>(meshes[i].get(), Shaders.get());
+    SceneNode *rawPtr = root->addChild(std::move(node));
+    pieceNodes.push_back(rawPtr);
+  }
+
+  pieceNodes[2]->modelMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 0.0f, 0.0f));
+}
+
 ///////////////////////////////////////////////////////////////////////// CAMERA
 
 // Eye(5,5,5) Center(0,0,0) Up(0,1,0)
 const glm::mat4 ViewMatrix1 =
-    glm::lookAt(glm::vec3(0.0f, 0.0f, 200.0f), glm::vec3(0.0f, 0.0f, 0.0f),
+    glm::lookAt(glm::vec3(0.0f, 200.0f, 0.5f), glm::vec3(0.0f, 0.0f, 0.0f),
                 glm::vec3(0.0f, 1.0f, 0.0f));
 
 // Eye(-5,-5,-5) Center(0,0,0) Up(0,1,0)
@@ -100,9 +146,10 @@ const glm::mat4 ProjectionMatrix1 =
 
 // Perspective Fovy(30) Aspect(640/480) NearZ(1) FarZ(10)
 const glm::mat4 ProjectionMatrix2 =
-    glm::perspective(glm::radians(30.0f), 640.0f / 480.0f, 1.0f, 350.0f);
+    glm::perspective(glm::radians(60.0f), 640.0f / 480.0f, 1.0f, 350.0f);
 
-void MyApp::createCamera() {
+void MyApp::createCamera()
+{
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
   Camera->setViewMatrix(ViewMatrix1);
   Camera->setProjectionMatrix(ProjectionMatrix2);
@@ -110,35 +157,39 @@ void MyApp::createCamera() {
 
 /////////////////////////////////////////////////////////////////////////// DRAW
 
-//glm::mat4 ModelMatrix(1.0f);
+glm::mat4 ModelMatrix(1.0f);
 
-glm::mat4 ModelMatrix =
-    glm::rotate(glm::mat4(1.0f), glm::radians(0.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+void MyApp::drawScene()
+{
+  // Shaders->bind();
+  ModelMatrix = glm::mat4(1.0f);
 
-
-void MyApp::drawScene() {
-  Shaders->bind();
-  glUniformMatrix4fv(ModelMatrixId, 1, GL_FALSE, glm::value_ptr(ModelMatrix));
-  Mesh->draw();
-  Shaders->unbind();
+  if (root)
+  {
+    root->draw();
+  }
 }
 
 ////////////////////////////////////////////////////////////////////// CALLBACKS
 
-void MyApp::initCallback(GLFWwindow *win [[maybe_unused]]) {
+void MyApp::initCallback(GLFWwindow *win [[maybe_unused]])
+{
   createMeshes();
   createShaderPrograms(); // after mesh;
+  createSceneGraph();
   createCamera();
 }
 
 void MyApp::displayCallback(GLFWwindow *win [[maybe_unused]],
-                            double elapsed [[maybe_unused]]) {
+                            double elapsed [[maybe_unused]])
+{
   drawScene();
 }
 
 /////////////////////////////////////////////////////////////////////////// MAIN
 
-int main() {
+int main()
+{
 
   mgl::Engine &engine = mgl::Engine::getInstance();
   engine.setApp(std::make_unique<MyApp>());

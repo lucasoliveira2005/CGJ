@@ -17,4 +17,7 @@
 #include "./mglScenegraph.hpp"   // IWYU pragma: keep
 #include "./mglShader.hpp"       // IWYU pragma: keep
 
+
+#include <iostream>
+
 #endif /* MGL_HPP */
