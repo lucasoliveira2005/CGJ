@@ -16,6 +16,7 @@
 #include <memory>
 #include <vector>
 
+const glm::vec3 X_AXIS(1.0f, 0.0f, 0.0f);
 const glm::vec3 Y_AXIS(0.0f, 1.0f, 0.0f);
 const glm::vec3 Z_AXIS(0.0f, 0.0f, 1.0f);
 
@@ -201,6 +202,16 @@ void MyApp::createSceneGraph()
   pieceNodes[6]->kangarooConfiguration = {// triangle 7
                                           glm::vec3(DIAG_HALF - EIGHTH * 0.56f, 0.0f, DIAG_HALF + DIAG_EIGHTH + EIGHTH * 0.725f),
                                           glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
+
+
+  glm::quat standUpRot = glm::angleAxis(glm::radians(180.0f), Y_AXIS) *
+                         glm::angleAxis(glm::radians(90.0f), X_AXIS);
+
+  for (auto *node : pieceNodes)
+  {
+    node->kangarooConfiguration.position = (standUpRot * node->kangarooConfiguration.position);
+    node->kangarooConfiguration.rotation = standUpRot * node->kangarooConfiguration.rotation;
+  }
 
   pieceNodes[0]->baseColor = glm::vec3(0.85f, 0.05f, 0.08f); // Vermelho (tringle 1)
   pieceNodes[1]->baseColor = glm::vec3(0.05f, 0.22f, 0.85f); // Azul vivo (triangle 2)
