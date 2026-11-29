@@ -83,7 +83,6 @@ void MyApp::createMeshes()
     std::string mesh_fullname = mesh_dir + mesh_file;
 
     auto newMesh = std::make_unique<mgl::Mesh>();
-    newMesh->joinIdenticalVertices();
     newMesh->create(mesh_fullname);
 
     meshes.push_back(std::move(newMesh));
@@ -95,8 +94,8 @@ void MyApp::createMeshes()
 void MyApp::createShaderPrograms()
 {
   Shaders = std::make_unique<mgl::ShaderProgram>();
-  Shaders->addShader(GL_VERTEX_SHADER, "cube-vs.glsl");
-  Shaders->addShader(GL_FRAGMENT_SHADER, "cube-fs.glsl");
+  Shaders->addShader(GL_VERTEX_SHADER, "vs.glsl");
+  Shaders->addShader(GL_FRAGMENT_SHADER, "fs.glsl");
 
   Shaders->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
 
@@ -147,7 +146,7 @@ void MyApp::createSceneGraph()
   }
 
   // BOX CONFIGURATION
-  
+
   pieceNodes[0]->boxConfiguration = {
       glm::vec3(-HALF, 0.0f, 0.0f),
       glm::angleAxis(glm::radians(-90.0f), Y_AXIS)};
@@ -203,13 +202,13 @@ void MyApp::createSceneGraph()
                                           glm::vec3(DIAG_HALF - EIGHTH * 0.56f, 0.0f, DIAG_HALF + DIAG_EIGHTH + EIGHTH * 0.725f),
                                           glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
 
-  pieceNodes[0]->baseColor = glm::vec3(0.90f, 0.25f, 0.25f); // Vermelho (Triângulo 1)
-  pieceNodes[1]->baseColor = glm::vec3(0.20f, 0.65f, 0.90f); // Azul (Triângulo 2)
-  pieceNodes[2]->baseColor = glm::vec3(0.95f, 0.75f, 0.15f); // Amarelo (Paralelogramo 3a)
-  pieceNodes[3]->baseColor = glm::vec3(0.25f, 0.80f, 0.45f); // Verde (Triângulo 4)
-  pieceNodes[4]->baseColor = glm::vec3(0.95f, 0.45f, 0.15f); // Laranja (Quadrado 5)
-  pieceNodes[5]->baseColor = glm::vec3(0.65f, 0.35f, 0.85f); // Roxo (Triângulo 6)
-  pieceNodes[6]->baseColor = glm::vec3(0.20f, 0.80f, 0.80f); // Ciano (Triângulo 7)
+  pieceNodes[0]->baseColor = glm::vec3(0.85f, 0.05f, 0.08f); // Vermelho (tringle 1)
+  pieceNodes[1]->baseColor = glm::vec3(0.05f, 0.22f, 0.85f); // Azul vivo (triangle 2)
+  pieceNodes[2]->baseColor = glm::vec3(0.95f, 0.82f, 0.05f); // Amarelo vivo (paralelogram 3a)
+  pieceNodes[3]->baseColor = glm::vec3(0.05f, 0.65f, 0.20f); // Verde (triangle 4)
+  pieceNodes[4]->baseColor = glm::vec3(0.88f, 0.12f, 0.58f); // Magenta (square 5)
+  pieceNodes[5]->baseColor = glm::vec3(0.42f, 0.08f, 0.80f); // Roxo (triangle 6)
+  pieceNodes[6]->baseColor = glm::vec3(0.04f, 0.62f, 0.65f); // Azul acizentado (triangle 7)
 
   root->toggleConfiguration(false);
 }
@@ -270,6 +269,10 @@ void MyApp::initCallback(GLFWwindow *win [[maybe_unused]])
 void MyApp::displayCallback(GLFWwindow *win [[maybe_unused]],
                             double elapsed [[maybe_unused]])
 {
+  if (root)
+  {
+    root->updateAnimation(static_cast<float>(elapsed));
+  }
   drawScene();
 }
 
@@ -313,7 +316,11 @@ void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
                         int action [[maybe_unused]],
                         int mods [[maybe_unused]])
 {
-  if (key == GLFW_KEY_P && action == GLFW_PRESS)
+  if (key == GLFW_KEY_ESCAPE)
+  {
+    glfwSetWindowShouldClose(win, GLFW_TRUE);
+  }
+  else if (key == GLFW_KEY_P && action == GLFW_PRESS)
   {
     cameras[activeCamera].toggleProjection();
   }
@@ -323,13 +330,19 @@ void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
 
     activeCamera ^= 1;
   }
-  else if (key == GLFW_KEY_LEFT && action == GLFW_PRESS)
+  else if (key == GLFW_KEY_LEFT)
   {
-    root->toggleConfiguration(false);
+    if (action == GLFW_PRESS)
+      root->setAnimationDirection(-1); // box direction
+    else if (action == GLFW_RELEASE)
+      root->setAnimationDirection(0);
   }
-  else if (key == GLFW_KEY_RIGHT && action == GLFW_PRESS)
+  else if (key == GLFW_KEY_RIGHT)
   {
-    root->toggleConfiguration(true);
+    if (action == GLFW_PRESS)
+      root->setAnimationDirection(1); // pickagram direction
+    else if (action == GLFW_RELEASE)
+      root->setAnimationDirection(0);
   }
 }
 
@@ -341,7 +354,7 @@ int main()
   mgl::Engine &engine = mgl::Engine::getInstance();
   engine.setApp(std::make_unique<MyApp>());
   engine.setOpenGL(4, 6);
-  engine.setWindow(800, 600, "A3_G23", 0, 1);
+  engine.setWindow(1600, 1200, "A3_G23", 0, 1);
   engine.init();
   engine.run();
   return EXIT_SUCCESS;

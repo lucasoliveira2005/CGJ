@@ -23,6 +23,10 @@ struct PiecePose
 
 class SceneNode
 {
+private:
+  float animT = 0.0f;
+  static constexpr float ANIM_SPEED = 0.8f;
+  
 public:
   mgl::Mesh *mesh = nullptr;
   mgl::ShaderProgram *shader = nullptr;
@@ -30,6 +34,7 @@ public:
   glm::vec3 baseColor = glm::vec3(1.0f);
   std::vector<std::unique_ptr<SceneNode>> children;
 
+  int animationDirection = 0;
   PiecePose boxConfiguration;
   PiecePose kangarooConfiguration;
 
@@ -38,6 +43,8 @@ public:
 
   void toggleConfiguration(bool iskangarooConfiguration);
   SceneNode *addChild(std::unique_ptr<SceneNode> child);
+  void setAnimationDirection(int dir);
+  void updateAnimation(float elapsed);
   void draw(const glm::mat4 &parentTransform = glm::mat4(1.0f)) const;
 };
 
