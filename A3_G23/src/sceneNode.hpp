@@ -10,6 +10,7 @@ public:
   mgl::Mesh *mesh = nullptr;
   mgl::ShaderProgram *shader = nullptr;
   glm::mat4 modelMatrix = glm::mat4(1.0f);
+  glm::vec3 baseColor = glm::vec3(1.0f);
   std::vector<std::unique_ptr<SceneNode>> children;
 
   SceneNode(mgl::Mesh *m = nullptr, mgl::ShaderProgram *s = nullptr);

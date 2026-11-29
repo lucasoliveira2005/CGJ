@@ -14,8 +14,13 @@ void SceneNode::draw(const glm::mat4 &parentTransform) const {
 
   if (mesh != nullptr && shader != nullptr) {
     shader->bind();
+
     GLint modelMatrixId = shader->Uniforms[mgl::MODEL_MATRIX].index;
     glUniformMatrix4fv(modelMatrixId, 1, GL_FALSE, glm::value_ptr(worldMatrix));
+
+    GLint baseColorId = shader->Uniforms["baseColor"].index;
+    glUniform3fv(baseColorId, 1, glm::value_ptr(baseColor));
+
     mesh->draw();
     shader->unbind();
   }

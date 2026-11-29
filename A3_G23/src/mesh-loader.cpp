@@ -16,6 +16,11 @@
 #include <memory>
 #include <vector>
 
+const float HALF = 44.5f;     // metade do lado do quadrado (89 / 2)
+const float QUARTER = 22.25f; // um quarto do lado (89 / 4)
+const float EIGHTH = 11.125f; // um oitavo do lado (89 / 8)
+const glm::vec3 Y_AXIS(0.0f, 1.0f, 0.0f);
+
 ////////////////////////////////////////////////////////////////////////// MYAPP
 
 class MyApp : public mgl::App
@@ -114,6 +119,7 @@ void MyApp::createShaderPrograms()
 
   Shaders->addUniform(mgl::MODEL_MATRIX);
   Shaders->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+  Shaders->addUniform("baseColor");
   Shaders->create();
 
   ModelMatrixId = Shaders->Uniforms[mgl::MODEL_MATRIX].index;
@@ -132,7 +138,40 @@ void MyApp::createSceneGraph()
     pieceNodes.push_back(rawPtr);
   }
 
-  pieceNodes[2]->modelMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(100.0f, 0.0f, 0.0f));
+  pieceNodes[0]->modelMatrix = // triangle1
+      glm::translate(glm::mat4(1.0f), glm::vec3(-HALF, 0.0f, 0.0f)) *
+      glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), Y_AXIS);
+
+  pieceNodes[1]->modelMatrix = // triangle2
+      glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -HALF)) *
+      glm::rotate(glm::mat4(1.0f), glm::radians(180.0f), Y_AXIS);
+
+  pieceNodes[2]->modelMatrix = // parallelogram3a
+      glm::translate(glm::mat4(1.0f), glm::vec3(-EIGHTH, 0.0f, HALF - EIGHTH));
+
+  pieceNodes[3]->modelMatrix = // triangle4
+      glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, QUARTER));
+
+  pieceNodes[4]->modelMatrix = // square5
+      glm::translate(glm::mat4(1.0f), glm::vec3(QUARTER, 0.0f, 0.0f));
+
+  pieceNodes[5]->modelMatrix = // triangle6
+      glm::translate(glm::mat4(1.0f), glm::vec3(HALF, 0.0f, -QUARTER)) *
+      glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), Y_AXIS);
+
+  pieceNodes[6]->modelMatrix = // triangle7
+      glm::translate(glm::mat4(1.0f), glm::vec3(QUARTER, 0.0f, QUARTER)) *
+      glm::rotate(glm::mat4(1.0f), glm::radians(-135.0f), Y_AXIS);
+
+
+  pieceNodes[0]->baseColor = glm::vec3(0.90f, 0.25f, 0.25f); // Vermelho (Triângulo 1)
+  pieceNodes[1]->baseColor = glm::vec3(0.20f, 0.65f, 0.90f); // Azul (Triângulo 2)
+  pieceNodes[2]->baseColor = glm::vec3(0.95f, 0.75f, 0.15f); // Amarelo (Paralelogramo 3a)
+  pieceNodes[3]->baseColor = glm::vec3(0.25f, 0.80f, 0.45f); // Verde (Triângulo 4)
+  pieceNodes[4]->baseColor = glm::vec3(0.95f, 0.45f, 0.15f); // Laranja (Quadrado 5)
+  pieceNodes[5]->baseColor = glm::vec3(0.65f, 0.35f, 0.85f); // Roxo (Triângulo 6)
+  pieceNodes[6]->baseColor = glm::vec3(0.20f, 0.80f, 0.80f); // Ciano (Triângulo 7)
+
 }
 
 ///////////////////////////////////////////////////////////////////////// CAMERA
@@ -168,7 +207,6 @@ glm::mat4 ModelMatrix(1.0f);
 
 void MyApp::drawScene()
 {
-  // Shaders->bind();
   ModelMatrix = glm::mat4(1.0f);
 
   Camera->setViewMatrix(cameras[activeCamera].getViewMatrix());
@@ -198,13 +236,18 @@ void MyApp::displayCallback(GLFWwindow *win [[maybe_unused]],
 void MyApp::mouseButtonCallback(GLFWwindow *win [[maybe_unused]],
                                 int button [[maybe_unused]],
                                 int action [[maybe_unused]],
-                                int mods [[maybe_unused]]) {
-  if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-    if (action == GLFW_PRESS) {
+                                int mods [[maybe_unused]])
+{
+  if (button == GLFW_MOUSE_BUTTON_RIGHT)
+  {
+    if (action == GLFW_PRESS)
+    {
       double xpos, ypos;
       glfwGetCursorPos(win, &xpos, &ypos);
       cameras[activeCamera].startRotation(xpos, ypos);
-    } else if (action == GLFW_RELEASE) {
+    }
+    else if (action == GLFW_RELEASE)
+    {
       cameras[activeCamera].stopRotation();
     }
   }
@@ -212,27 +255,32 @@ void MyApp::mouseButtonCallback(GLFWwindow *win [[maybe_unused]],
 
 void MyApp::cursorCallback(GLFWwindow *win [[maybe_unused]],
                            double xpos [[maybe_unused]],
-                           double ypos [[maybe_unused]]) {
+                           double ypos [[maybe_unused]])
+{
   cameras[activeCamera].updateCursor(xpos, ypos);
 }
 
 void MyApp::scrollCallback(GLFWwindow *win [[maybe_unused]],
                            double xoffset [[maybe_unused]],
-                           double yoffset [[maybe_unused]]) {
+                           double yoffset [[maybe_unused]])
+{
   cameras[activeCamera].zoom(static_cast<float>(yoffset));
 }
 
 void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
-                 int key [[maybe_unused]],
-                 int scancode [[maybe_unused]],
-                 int action [[maybe_unused]],
-                 int mods [[maybe_unused]]) {
-  if (key == GLFW_KEY_P && action == GLFW_PRESS) {
+                        int key [[maybe_unused]],
+                        int scancode [[maybe_unused]],
+                        int action [[maybe_unused]],
+                        int mods [[maybe_unused]])
+{
+  if (key == GLFW_KEY_P && action == GLFW_PRESS)
+  {
     cameras[activeCamera].toggleProjection();
   }
-  else if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+  else if (key == GLFW_KEY_C && action == GLFW_PRESS)
+  {
     cameras[activeCamera].stopRotation();
-    
+
     activeCamera ^= 1;
   }
 }
