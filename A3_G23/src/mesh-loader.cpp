@@ -16,10 +16,17 @@
 #include <memory>
 #include <vector>
 
+const glm::vec3 Y_AXIS(0.0f, 1.0f, 0.0f);
+const glm::vec3 Z_AXIS(0.0f, 0.0f, 1.0f);
+
 const float HALF = 44.5f;     // metade do lado do quadrado (89 / 2)
 const float QUARTER = 22.25f; // um quarto do lado (89 / 4)
 const float EIGHTH = 11.125f; // um oitavo do lado (89 / 8)
-const glm::vec3 Y_AXIS(0.0f, 1.0f, 0.0f);
+
+const float SQRT2 = std::sqrt(2.0f);
+const float DIAG_HALF = HALF * SQRT2;       // L * sqrt(2) / 2
+const float DIAG_QUARTER = QUARTER * SQRT2; // L * sqrt(2) / 4
+const float DIAG_EIGHTH = EIGHTH * SQRT2;   // L * sqrt(2) / 8
 
 ////////////////////////////////////////////////////////////////////////// MYAPP
 
@@ -46,6 +53,7 @@ private:
   std::vector<SceneNode *> pieceNodes;
   OrbitalCamera cameras[2] = {OrbitalCamera(glm::vec3(0.0f)), OrbitalCamera(glm::vec3(0.0f))};
   int activeCamera = 0;
+  bool isKangarooConfiguration = false;
 
   void createMeshes();
   void createShaderPrograms();
@@ -138,31 +146,62 @@ void MyApp::createSceneGraph()
     pieceNodes.push_back(rawPtr);
   }
 
-  pieceNodes[0]->modelMatrix = // triangle1
-      glm::translate(glm::mat4(1.0f), glm::vec3(-HALF, 0.0f, 0.0f)) *
-      glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), Y_AXIS);
+  // BOX CONFIGURATION
+  
+  pieceNodes[0]->boxConfiguration = {
+      glm::vec3(-HALF, 0.0f, 0.0f),
+      glm::angleAxis(glm::radians(-90.0f), Y_AXIS)};
 
-  pieceNodes[1]->modelMatrix = // triangle2
-      glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -HALF)) *
-      glm::rotate(glm::mat4(1.0f), glm::radians(180.0f), Y_AXIS);
+  pieceNodes[1]->boxConfiguration = {
+      glm::vec3(0.0f, 0.0f, -HALF),
+      glm::angleAxis(glm::radians(180.0f), Y_AXIS)};
 
-  pieceNodes[2]->modelMatrix = // parallelogram3a
-      glm::translate(glm::mat4(1.0f), glm::vec3(-EIGHTH, 0.0f, HALF - EIGHTH));
+  pieceNodes[2]->boxConfiguration = {
+      glm::vec3(-EIGHTH, 0.0f, HALF - EIGHTH)};
 
-  pieceNodes[3]->modelMatrix = // triangle4
-      glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, QUARTER));
+  pieceNodes[3]->boxConfiguration = {
+      glm::vec3(0.0f, 0.0f, QUARTER)};
 
-  pieceNodes[4]->modelMatrix = // square5
-      glm::translate(glm::mat4(1.0f), glm::vec3(QUARTER, 0.0f, 0.0f));
+  pieceNodes[4]->boxConfiguration = {
+      glm::vec3(QUARTER, 0.0f, 0.0f)};
 
-  pieceNodes[5]->modelMatrix = // triangle6
-      glm::translate(glm::mat4(1.0f), glm::vec3(HALF, 0.0f, -QUARTER)) *
-      glm::rotate(glm::mat4(1.0f), glm::radians(90.0f), Y_AXIS);
+  pieceNodes[5]->boxConfiguration = {
+      glm::vec3(HALF, 0.0f, -QUARTER),
+      glm::angleAxis(glm::radians(90.0f), Y_AXIS)};
 
-  pieceNodes[6]->modelMatrix = // triangle7
-      glm::translate(glm::mat4(1.0f), glm::vec3(QUARTER, 0.0f, QUARTER)) *
-      glm::rotate(glm::mat4(1.0f), glm::radians(-135.0f), Y_AXIS);
+  pieceNodes[6]->boxConfiguration = {
+      glm::vec3(QUARTER, 0.0f, QUARTER),
+      glm::angleAxis(glm::radians(-135.0f), Y_AXIS)};
 
+  // KANGAROO CONFIGURATION
+
+  pieceNodes[0]->kangarooConfiguration = {// triangle 1
+                                          glm::vec3(DIAG_QUARTER, 0.0f, -DIAG_QUARTER),
+                                          glm::angleAxis(glm::radians(135.0f), Y_AXIS)};
+
+  pieceNodes[1]->kangarooConfiguration = {// triangle 2
+                                          glm::vec3(DIAG_QUARTER, 0.0f, DIAG_QUARTER),
+                                          glm::angleAxis(glm::radians(-45.0f), Y_AXIS)};
+
+  pieceNodes[2]->kangarooConfiguration = {// parallelogram 3b
+                                          glm::vec3(DIAG_HALF + DIAG_QUARTER + EIGHTH * 0.44f, 0.0f, DIAG_HALF + DIAG_EIGHTH - EIGHTH * 0.275f),
+                                          glm::angleAxis(glm::radians(180.0f), Z_AXIS)};
+
+  pieceNodes[3]->kangarooConfiguration = {// triangle 4
+                                          glm::vec3(0.0f, 0.0f, 0.0f),
+                                          glm::angleAxis(glm::radians(90.0f), Y_AXIS)};
+
+  pieceNodes[4]->kangarooConfiguration = {// square 5
+                                          glm::vec3(DIAG_QUARTER + EIGHTH * 0.165f, 0.0f, DIAG_HALF - EIGHTH * 0.585f),
+                                          glm::angleAxis(glm::radians(180.0f), Z_AXIS)};
+
+  pieceNodes[5]->kangarooConfiguration = {// triangle 6
+                                          glm::vec3(-DIAG_EIGHTH, 0.0f, -HALF - DIAG_EIGHTH),
+                                          glm::angleAxis(glm::radians(-45.0f), Y_AXIS)};
+
+  pieceNodes[6]->kangarooConfiguration = {// triangle 7
+                                          glm::vec3(DIAG_HALF - EIGHTH * 0.56f, 0.0f, DIAG_HALF + DIAG_EIGHTH + EIGHTH * 0.725f),
+                                          glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
 
   pieceNodes[0]->baseColor = glm::vec3(0.90f, 0.25f, 0.25f); // Vermelho (Triângulo 1)
   pieceNodes[1]->baseColor = glm::vec3(0.20f, 0.65f, 0.90f); // Azul (Triângulo 2)
@@ -172,6 +211,7 @@ void MyApp::createSceneGraph()
   pieceNodes[5]->baseColor = glm::vec3(0.65f, 0.35f, 0.85f); // Roxo (Triângulo 6)
   pieceNodes[6]->baseColor = glm::vec3(0.20f, 0.80f, 0.80f); // Ciano (Triângulo 7)
 
+  root->toggleConfiguration(false);
 }
 
 ///////////////////////////////////////////////////////////////////////// CAMERA
@@ -283,6 +323,14 @@ void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
 
     activeCamera ^= 1;
   }
+  else if (key == GLFW_KEY_LEFT && action == GLFW_PRESS)
+  {
+    root->toggleConfiguration(false);
+  }
+  else if (key == GLFW_KEY_RIGHT && action == GLFW_PRESS)
+  {
+    root->toggleConfiguration(true);
+  }
 }
 
 /////////////////////////////////////////////////////////////////////////// MAIN
@@ -293,7 +341,7 @@ int main()
   mgl::Engine &engine = mgl::Engine::getInstance();
   engine.setApp(std::make_unique<MyApp>());
   engine.setOpenGL(4, 6);
-  engine.setWindow(800, 600, "Mesh Loader", 0, 1);
+  engine.setWindow(800, 600, "A3_G23", 0, 1);
   engine.init();
   engine.run();
   return EXIT_SUCCESS;

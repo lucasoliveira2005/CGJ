@@ -3,16 +3,36 @@
 SceneNode::SceneNode(mgl::Mesh *m, mgl::ShaderProgram *s)
     : mesh(m), shader(s) {}
 
-SceneNode *SceneNode::addChild(std::unique_ptr<SceneNode> child) {
+void SceneNode::toggleConfiguration(bool iskangarooConfiguration)
+{
+  if (iskangarooConfiguration)
+  {
+    modelMatrix = kangarooConfiguration.toMatrix();
+  }
+  else
+  {
+    modelMatrix = boxConfiguration.toMatrix();
+  }
+
+  for (const auto &child : children)
+  {
+    child->toggleConfiguration(iskangarooConfiguration);
+  }
+}
+
+SceneNode *SceneNode::addChild(std::unique_ptr<SceneNode> child)
+{
   SceneNode *ptr = child.get();
   children.push_back(std::move(child));
   return ptr;
 }
 
-void SceneNode::draw(const glm::mat4 &parentTransform) const {
+void SceneNode::draw(const glm::mat4 &parentTransform) const
+{
   glm::mat4 worldMatrix = parentTransform * modelMatrix;
 
-  if (mesh != nullptr && shader != nullptr) {
+  if (mesh != nullptr && shader != nullptr)
+  {
     shader->bind();
 
     GLint modelMatrixId = shader->Uniforms[mgl::MODEL_MATRIX].index;
@@ -25,7 +45,8 @@ void SceneNode::draw(const glm::mat4 &parentTransform) const {
     shader->unbind();
   }
 
-  for (const auto &child : children) {
+  for (const auto &child : children)
+  {
     child->draw(worldMatrix);
   }
 }
