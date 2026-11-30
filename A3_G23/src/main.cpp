@@ -40,6 +40,7 @@ public:
   void cursorCallback(GLFWwindow *win, double xpos, double ypos) override;
   void scrollCallback(GLFWwindow *win, double xoffset, double yoffset) override;
   void keyCallback(GLFWwindow *win, int key, int scancode, int action, int mods) override;
+  void windowSizeCallback(GLFWwindow *win, int width, int height) override;
 
 private:
   const GLuint UBO_BP = 0;
@@ -52,9 +53,9 @@ private:
   // scene graph
   std::unique_ptr<SceneNode> root;
   std::vector<SceneNode *> pieceNodes;
-  OrbitalCamera cameras[2] = {OrbitalCamera(glm::vec3(0.0f)), OrbitalCamera(glm::vec3(0.0f))};
+  OrbitalCamera cameras[2] = {OrbitalCamera(glm::vec3(-QUARTER, 92.0f, 0.0f)), OrbitalCamera(glm::vec3(0.0f, 32.5f, 0.0f))};
   int activeCamera = 0;
-  bool isKangarooConfiguration = false;
+  bool isKangarooConfiguration = true;
 
   void createMeshes();
   void createShaderPrograms();
@@ -70,6 +71,7 @@ void MyApp::createMeshes()
   std::string mesh_dir = "../../A3_G23/assets/";
 
   std::vector<std::string> mesh_files = {
+      "table.obj",
       "triangle1.obj",
       "triangle2.obj",
       "parallelogram3a.obj",
@@ -137,9 +139,9 @@ void MyApp::createShaderPrograms()
 
 void MyApp::createSceneGraph()
 {
-  root = std::make_unique<SceneNode>();
+  root = std::make_unique<SceneNode>(meshes[0].get(), Shaders.get());
 
-  for (size_t i = 0; i < meshes.size(); i++)
+  for (size_t i = 1; i < meshes.size(); i++)
   {
     auto node = std::make_unique<SceneNode>(meshes[i].get(), Shaders.get());
     SceneNode *rawPtr = root->addChild(std::move(node));
@@ -149,58 +151,59 @@ void MyApp::createSceneGraph()
   // BOX CONFIGURATION
 
   pieceNodes[0]->boxConfiguration = {
-      glm::vec3(-HALF, 0.0f, 0.0f),
+      glm::vec3(-HALF, 32.5f, 0.0f),
       glm::angleAxis(glm::radians(-90.0f), Y_AXIS)};
 
   pieceNodes[1]->boxConfiguration = {
-      glm::vec3(0.0f, 0.0f, -HALF),
+      glm::vec3(0.0f, 32.5f, -HALF),
       glm::angleAxis(glm::radians(180.0f), Y_AXIS)};
 
   pieceNodes[2]->boxConfiguration = {
-      glm::vec3(-EIGHTH, 0.0f, HALF - EIGHTH)};
+      glm::vec3(-EIGHTH, 32.5f, HALF - EIGHTH)};
 
   pieceNodes[3]->boxConfiguration = {
-      glm::vec3(0.0f, 0.0f, QUARTER)};
+      glm::vec3(0.0f, 32.5f, QUARTER)};
 
   pieceNodes[4]->boxConfiguration = {
-      glm::vec3(QUARTER, 0.0f, 0.0f)};
+      glm::vec3(QUARTER, 32.5f, 0.0f)};
 
   pieceNodes[5]->boxConfiguration = {
-      glm::vec3(HALF, 0.0f, -QUARTER),
+      glm::vec3(HALF, 32.5f, -QUARTER),
       glm::angleAxis(glm::radians(90.0f), Y_AXIS)};
 
   pieceNodes[6]->boxConfiguration = {
-      glm::vec3(QUARTER, 0.0f, QUARTER),
+      glm::vec3(QUARTER, 32.5f, QUARTER),
       glm::angleAxis(glm::radians(-135.0f), Y_AXIS)};
 
   // KANGAROO CONFIGURATION
 
+
   pieceNodes[0]->kangarooConfiguration = {// triangle 1
-                                          glm::vec3(DIAG_QUARTER, 0.0f, -DIAG_QUARTER),
+                                          glm::vec3(DIAG_QUARTER, 0.0f, -DIAG_QUARTER -92.0f),
                                           glm::angleAxis(glm::radians(135.0f), Y_AXIS)};
 
   pieceNodes[1]->kangarooConfiguration = {// triangle 2
-                                          glm::vec3(DIAG_QUARTER, 0.0f, DIAG_QUARTER),
+                                          glm::vec3(DIAG_QUARTER, 0.0f, DIAG_QUARTER-92.0f),
                                           glm::angleAxis(glm::radians(-45.0f), Y_AXIS)};
 
   pieceNodes[2]->kangarooConfiguration = {// parallelogram 3b
-                                          glm::vec3(DIAG_HALF + DIAG_QUARTER + EIGHTH * 0.44f, 0.0f, DIAG_HALF + DIAG_EIGHTH - EIGHTH * 0.275f),
+                                          glm::vec3(DIAG_HALF + DIAG_QUARTER + EIGHTH * 0.44f, 0.0f, DIAG_HALF + DIAG_EIGHTH - EIGHTH * 0.275f-92.0f),
                                           glm::angleAxis(glm::radians(180.0f), Z_AXIS)};
 
   pieceNodes[3]->kangarooConfiguration = {// triangle 4
-                                          glm::vec3(0.0f, 0.0f, 0.0f),
+                                          glm::vec3(0.0f, 0.0f, -92.0f),
                                           glm::angleAxis(glm::radians(90.0f), Y_AXIS)};
 
   pieceNodes[4]->kangarooConfiguration = {// square 5
-                                          glm::vec3(DIAG_QUARTER + EIGHTH * 0.165f, 0.0f, DIAG_HALF - EIGHTH * 0.585f),
+                                          glm::vec3(DIAG_QUARTER + EIGHTH * 0.165f, 0.0f, DIAG_HALF - EIGHTH * 0.585f-92.0f),
                                           glm::angleAxis(glm::radians(180.0f), Z_AXIS)};
 
   pieceNodes[5]->kangarooConfiguration = {// triangle 6
-                                          glm::vec3(-DIAG_EIGHTH, 0.0f, -HALF - DIAG_EIGHTH),
+                                          glm::vec3(-DIAG_EIGHTH, 0.0f, -HALF - DIAG_EIGHTH-92.0f),
                                           glm::angleAxis(glm::radians(-45.0f), Y_AXIS)};
 
   pieceNodes[6]->kangarooConfiguration = {// triangle 7
-                                          glm::vec3(DIAG_HALF - EIGHTH * 0.56f, 0.0f, DIAG_HALF + DIAG_EIGHTH + EIGHTH * 0.725f),
+                                          glm::vec3(DIAG_HALF - EIGHTH * 0.56f, 0.0f, DIAG_HALF + DIAG_EIGHTH + EIGHTH * 0.725f-92.0f),
                                           glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
 
 
@@ -209,7 +212,7 @@ void MyApp::createSceneGraph()
 
   for (auto *node : pieceNodes)
   {
-    node->kangarooConfiguration.position = (standUpRot * node->kangarooConfiguration.position);
+    node->kangarooConfiguration.position = (node->kangarooConfiguration.position * standUpRot);
     node->kangarooConfiguration.rotation = standUpRot * node->kangarooConfiguration.rotation;
   }
 
@@ -221,7 +224,7 @@ void MyApp::createSceneGraph()
   pieceNodes[5]->baseColor = glm::vec3(0.42f, 0.08f, 0.80f); // Roxo (triangle 6)
   pieceNodes[6]->baseColor = glm::vec3(0.04f, 0.62f, 0.65f); // Azul acizentado (triangle 7)
 
-  root->toggleConfiguration(false);
+  root->toggleConfiguration(true);
 }
 
 ///////////////////////////////////////////////////////////////////////// CAMERA
@@ -246,9 +249,12 @@ const glm::mat4 ProjectionMatrix2 =
 
 void MyApp::createCamera()
 {
+  mgl::Engine &engine = mgl::Engine::getInstance();
+  int height = engine.WindowHeight, width = engine.WindowWidth;
+  float aspectRatio = (height > 0) ? static_cast<float>(width) / height : 1.0f;
   Camera = std::make_unique<mgl::Camera>(UBO_BP);
   Camera->setViewMatrix(cameras[activeCamera].getViewMatrix());
-  Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix());
+  Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix(aspectRatio));
 }
 
 /////////////////////////////////////////////////////////////////////////// DRAW
@@ -259,11 +265,14 @@ void MyApp::drawScene()
 {
   ModelMatrix = glm::mat4(1.0f);
 
+  mgl::Engine &engine = mgl::Engine::getInstance();
+  int height = engine.WindowHeight, width = engine.WindowWidth;
+  float aspectRatio = (height > 0) ? static_cast<float>(width) / height : 1.0f;
   Camera->setViewMatrix(cameras[activeCamera].getViewMatrix());
-  Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix());
+  Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix(aspectRatio));
   if (root)
   {
-    root->draw();
+    root->draw(glm::translate(glm::mat4(1.0f), cameras[activeCamera].sceneOffset));
   }
 }
 
@@ -305,6 +314,20 @@ void MyApp::mouseButtonCallback(GLFWwindow *win [[maybe_unused]],
       cameras[activeCamera].stopRotation();
     }
   }
+
+  else if (button == GLFW_MOUSE_BUTTON_LEFT)
+  {
+    if (action == GLFW_PRESS)
+    {
+      double xpos, ypos;
+      glfwGetCursorPos(win, &xpos, &ypos);
+      cameras[activeCamera].startPanning(xpos, ypos);
+    }
+    else if (action == GLFW_RELEASE)
+    {
+      cameras[activeCamera].stopPanning();
+    }
+  }
 }
 
 void MyApp::cursorCallback(GLFWwindow *win [[maybe_unused]],
@@ -338,6 +361,7 @@ void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
   else if (key == GLFW_KEY_C && action == GLFW_PRESS)
   {
     cameras[activeCamera].stopRotation();
+    cameras[activeCamera].stopPanning();
 
     activeCamera ^= 1;
   }
@@ -357,6 +381,13 @@ void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
   }
 }
 
+void MyApp::windowSizeCallback(GLFWwindow *win [[maybe_unused]],
+                               int width [[maybe_unused]],
+                               int height [[maybe_unused]]) {
+  if (width == 0 || height == 0) return; // minimized
+  glViewport(0, 0, width, height);
+}
+
 /////////////////////////////////////////////////////////////////////////// MAIN
 
 int main()
@@ -365,7 +396,7 @@ int main()
   mgl::Engine &engine = mgl::Engine::getInstance();
   engine.setApp(std::make_unique<MyApp>());
   engine.setOpenGL(4, 6);
-  engine.setWindow(1600, 1200, "A3_G23", 0, 1);
+  engine.setWindow(1200, 1200, "A3_G23", 0, 1);
   engine.init();
   engine.run();
   return EXIT_SUCCESS;

@@ -130,7 +130,7 @@ void Engine::setupWindow() {
     throw std::runtime_error("Failed to create GLFW window.");
   }
 
-  glfwSetWindowAspectRatio(Window, WindowWidth, WindowHeight);
+  glfwSetWindowAspectRatio(Window, GLFW_DONT_CARE, GLFW_DONT_CARE);
   glfwMakeContextCurrent(Window);
   glfwSwapInterval(Vsync);
   // Sync WindowWidth/WindowHeight with actual framebuffer pixels (for High-DPI)

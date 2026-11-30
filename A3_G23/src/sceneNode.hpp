@@ -24,7 +24,7 @@ struct PiecePose
 class SceneNode
 {
 private:
-  float animT = 0.0f;
+  float animT = 1.0f;
   static constexpr float ANIM_SPEED = 0.8f;
   
 public:

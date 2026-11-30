@@ -10,6 +10,7 @@ public:
     glm::quat orientation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
     GLfloat sensitivity = 0.01f;
     GLfloat zoomSpeed = 10.0f;
+    GLfloat panSpeed = 1.0f;
 
     GLfloat fov = 45.0f;
     GLfloat nearPlane = 0.1f;
@@ -19,6 +20,9 @@ public:
     GLboolean isRotating = false;
     GLdouble lastMouseX = 0.0;
     GLdouble lastMouseY = 0.0;
+
+    GLboolean isPanning = false;
+    glm::vec3 sceneOffset = glm::vec3(0.0f);
 
     OrbitalCamera(const glm::vec3 &target)
         : target(target) {}
@@ -33,6 +37,16 @@ public:
         isRotating = false;
     }
 
+    void startPanning (double xpos, double ypos) {
+        isPanning = true;
+        lastMouseX = xpos;
+        lastMouseY = ypos;
+    }
+
+    void stopPanning() {
+        isPanning = false;
+    }
+
     void updateCursor(double xpos, double ypos) {
         if (isRotating) {
             float deltaX = -static_cast<float>(xpos - lastMouseX) * sensitivity;
@@ -42,6 +56,16 @@ public:
             glm::quat qY = glm::angleAxis(deltaY, glm::vec3(1.0f, 0.0f, 0.0f));
 
             orientation = glm::normalize(orientation * qX * qY);
+        }
+
+        if (isPanning) {
+            float deltaX = -static_cast<float>(xpos - lastMouseX) * panSpeed;
+            float deltaY = -static_cast<float>(ypos - lastMouseY) * panSpeed;
+
+            glm::vec3 right = orientation * glm::vec3(1.0f, 0.0f, 0.0f);
+            glm::vec3 forward = orientation * glm::vec3(0.0f, 0.0f, -1.0f);
+
+            sceneOffset += (- right * deltaX + forward * deltaY);
         }
         lastMouseX = xpos;
         lastMouseY = ypos;
@@ -64,12 +88,12 @@ public:
         return glm::lookAt(getPosition(), target, up);
     }
 
-    glm::mat4 getProjectionMatrix() const {
+    glm::mat4 getProjectionMatrix(float aspectRatio) const {
         if (!isOrthographic)
-            return glm::perspective(glm::radians(fov), 640.0f / 480.0f, nearPlane, farPlane);
+            return glm::perspective(glm::radians(fov), aspectRatio, nearPlane, farPlane);
 
         GLfloat orthoHeight = radius * std::tan(glm::radians(fov) * 0.5f);
-        GLfloat orthoWidth = orthoHeight * (640.0f / 480.0f);
+        GLfloat orthoWidth = orthoHeight * (aspectRatio);
         return glm::ortho(-orthoWidth, orthoWidth, -orthoHeight, orthoHeight, -farPlane, farPlane);
     }
 };
