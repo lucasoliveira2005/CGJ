@@ -12,3 +12,4 @@ find_package(assimp REQUIRED)
 
 add_subdirectory(A2_G23)
 add_subdirectory(A3_G23)
+add_subdirectory(A5)
