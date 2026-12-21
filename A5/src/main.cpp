@@ -18,6 +18,8 @@
 
 #include <glm/gtx/string_cast.hpp>
 
+std::string assetsDir = "../../A5/assets/";
+
 const glm::vec3 X_AXIS(1.0f, 0.0f, 0.0f);
 const glm::vec3 Y_AXIS(0.0f, 1.0f, 0.0f);
 const glm::vec3 Z_AXIS(0.0f, 0.0f, 1.0f);
@@ -66,10 +68,12 @@ public:
 private:
   const GLuint UBO_BP = 0;
 
-  std::unique_ptr<mgl::ShaderProgram> Shaders;
-  std::unique_ptr<mgl::Camera> Camera;
   GLint ModelMatrixId = -1;
   std::vector<std::unique_ptr<mgl::Mesh>> meshes;
+  std::unique_ptr<mgl::Mesh> skyboxMesh;
+  std::unique_ptr<mgl::Camera> Camera;
+  std::unique_ptr<mgl::ShaderProgram> Shaders;
+  std::unique_ptr<mgl::ShaderProgram> SkyboxShader;
 
   // scene graph
   std::unique_ptr<SceneNode> root;
@@ -84,6 +88,9 @@ private:
 
   DirLight dirLight;
   PointLight pointLight;
+  mgl::TextureCubeMap *cubemap = nullptr;
+  mgl::LinearSampler *cubeSampler = nullptr;
+  mgl::TextureInfo *envMapInfo = nullptr;
 
   void createMeshes();
   void createShaderPrograms();
@@ -91,6 +98,8 @@ private:
   void createCamera();
   void createLights();
   void updateLights(GLuint shaderID, glm::vec3 cameraPos);
+  void createTextures();
+  void createSkybox();
   void drawScene();
 };
 
@@ -98,17 +107,18 @@ private:
 
 void MyApp::createMeshes()
 {
-  std::string mesh_dir = "../../A5/assets/";
-
   std::vector<std::string> mesh_files = {
       "woodenCoaster.obj",
       "beermug2.obj",
       "beerLiquid.obj",
       "beerFoam.obj"};
 
+  skyboxMesh = std::make_unique<mgl::Mesh>();
+  skyboxMesh->create(assetsDir + "cube.obj");
+
   for (const std::string &mesh_file : mesh_files)
   {
-    std::string mesh_fullname = mesh_dir + mesh_file;
+    std::string mesh_fullname = assetsDir + mesh_file;
 
     auto newMesh = std::make_unique<mgl::Mesh>();
     newMesh->create(mesh_fullname);
@@ -159,6 +169,14 @@ void MyApp::createShaderPrograms()
   Shaders->create();
 
   ModelMatrixId = Shaders->Uniforms[mgl::MODEL_MATRIX].index;
+
+  SkyboxShader = std::make_unique<mgl::ShaderProgram>();
+  SkyboxShader->addShader(GL_VERTEX_SHADER, "skybox-vs.glsl");
+  SkyboxShader->addShader(GL_FRAGMENT_SHADER, "skybox-fs.glsl");
+  SkyboxShader->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
+  SkyboxShader->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+  SkyboxShader->addUniform("uEnvMap");
+  SkyboxShader->create();
 }
 
 ///////////////////////////////////////////////////////////////////////// SCENE GRAPH
@@ -274,6 +292,23 @@ void MyApp::updateLights(GLuint shaderID, glm::vec3 cameraPos)
   glUniform1f(glGetUniformLocation(shaderID, "pointLight.quadratic"), pointLight.quadratic);
 }
 
+void MyApp::createTextures()
+{
+
+  cubemap = new mgl::TextureCubeMap();
+  cubemap->load({assetsDir + "px.png",
+                 assetsDir + "nx.png",
+                 assetsDir + "py.png",
+                 assetsDir + "ny.png",
+                 assetsDir + "pz.png",
+                 assetsDir + "nz.png"});
+
+  cubeSampler = new mgl::LinearSampler();
+  cubeSampler->setWrapMode(GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+
+  envMapInfo = new mgl::TextureInfo(0, "uEnvMap", cubemap, cubeSampler);
+}
+
 /////////////////////////////////////////////////////////////////////////// DRAW
 
 void MyApp::drawScene()
@@ -285,8 +320,29 @@ void MyApp::drawScene()
   Camera->setViewMatrix(cameras[activeCamera].getViewMatrix());
   Camera->setProjectionMatrix(cameras[activeCamera].getProjectionMatrix(aspectRatio));
 
-  glm::vec3 cameraPos = cameras[activeCamera].getPosition();
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_CULL_FACE);
+  glDisable(GL_BLEND);
+  glDepthMask(GL_FALSE);
 
+  SkyboxShader->bind();
+  if (envMapInfo)
+  {
+    envMapInfo->updateShader(SkyboxShader.get());
+  }
+  if (skyboxMesh)
+  {
+    skyboxMesh->draw();
+  }
+  SkyboxShader->unbind();
+
+  glDepthMask(GL_TRUE);
+  glEnable(GL_BLEND);
+  glEnable(GL_CULL_FACE);
+  glEnable(GL_DEPTH_TEST);
+
+  // --- OBJETOS DA CENA ---
+  glm::vec3 cameraPos = cameras[activeCamera].getPosition();
   updateLights(Shaders->ProgramId, cameraPos);
 
   if (root)
@@ -304,9 +360,11 @@ void MyApp::initCallback(GLFWwindow *win [[maybe_unused]])
   createSceneGraph();
   createCamera();
   createLights();
+  createTextures();
 
   // DEBUG
   glEnable(GL_BLEND);
+  glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 

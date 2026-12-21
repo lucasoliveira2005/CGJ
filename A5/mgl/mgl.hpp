@@ -16,6 +16,8 @@
 #include "./mglMesh.hpp"         // IWYU pragma: keep
 #include "./mglScenegraph.hpp"   // IWYU pragma: keep
 #include "./mglShader.hpp"       // IWYU pragma: keep
+#include "./mglSampler.hpp"       // IWYU pragma: keep
+#include "./mglTexture.hpp"       // IWYU pragma: keep
 
 
 #include <iostream>
