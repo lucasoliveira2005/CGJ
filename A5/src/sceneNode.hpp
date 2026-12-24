@@ -28,17 +28,27 @@ private:
   static constexpr float ANIM_SPEED = 0.8f;
   
 public:
+  bool active = true;
+  std::vector<std::unique_ptr<SceneNode>> children;
   mgl::Mesh *mesh = nullptr;
   mgl::ShaderProgram *shader = nullptr;
+
   glm::mat4 modelMatrix = glm::mat4(1.0f);
   glm::mat4 transformMatrix = glm::mat4(1.0f);
   glm::vec3 baseColor = glm::vec3(1.0f);
-  bool isTransparent = false;
-  std::vector<std::unique_ptr<SceneNode>> children;
 
-  int animationDirection = 0;
   PiecePose boxConfiguration;
   PiecePose kangarooConfiguration;
+
+  bool isTransparent = false;
+  bool cullBackFaces = false;
+  bool additiveBlend = false;
+  
+  int animationDirection = 0;
+  float shininess = 32.0f;
+  float refractiveIndex  = 1.50f;
+  float baseReflectivity = 0.04f;
+  float alpha          = 1.00f;
 
   // DEBUG
   bool wireframeMode = false;

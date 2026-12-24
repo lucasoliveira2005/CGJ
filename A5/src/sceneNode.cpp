@@ -60,6 +60,9 @@ void SceneNode::updateAnimation(float elapsed)
 
 void SceneNode::draw(const glm::mat4 &parentTransform) const
 {
+  if (!active)
+    return;
+
   glm::mat4 nodeTransform = parentTransform * modelMatrix;
   glm::mat4 worldMatrix = nodeTransform * transformMatrix;
 
@@ -73,45 +76,64 @@ void SceneNode::draw(const glm::mat4 &parentTransform) const
       glUniformMatrix4fv(itModel->second.index, 1, GL_FALSE, glm::value_ptr(worldMatrix));
     }
 
-    auto itTrans = shader->Uniforms.find("isTransparent");
-    if (itTrans != shader->Uniforms.end())
+    auto itColor = shader->Uniforms.find("baseColor");
+    if (itColor != shader->Uniforms.end())
     {
-      glUniform1i(itTrans->second.index, isTransparent ? 1 : 0);
+      glUniform3fv(itColor->second.index, 1, glm::value_ptr(baseColor));
     }
 
-    if (!isTransparent)
+    auto itShininess = shader->Uniforms.find("shininess");
+    if (itShininess != shader->Uniforms.end())
     {
-      auto itColor = shader->Uniforms.find("baseColor");
-      if (itColor != shader->Uniforms.end())
-      {
-        glUniform3fv(itColor->second.index, 1, glm::value_ptr(baseColor));
-      }
+      glUniform1f(itShininess->second.index, shininess);
+    }
+
+    auto itIOR = shader->Uniforms.find("refractiveIndex");
+    if (itIOR != shader->Uniforms.end())
+    {
+      glUniform1f(itIOR->second.index, refractiveIndex);
+    }
+
+    auto itF0 = shader->Uniforms.find("f0");
+    if (itF0 != shader->Uniforms.end())
+    {
+      glUniform1f(itF0->second.index, baseReflectivity);
+    }
+
+    auto itOpacity = shader->Uniforms.find("alpha");
+    if (itOpacity != shader->Uniforms.end())
+    {
+      glUniform1f(itOpacity->second.index, alpha);
     }
 
     if (wireframeMode)
-    {
       glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-    }
 
     if (isTransparent)
-    {
-      glEnable(GL_BLEND);
-      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
       glDepthMask(GL_FALSE);
+
+    if (cullBackFaces)
+    {
+      glEnable(GL_CULL_FACE);
+      glCullFace(GL_BACK);
     }
+
+    if (additiveBlend)
+      glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 
     mesh->draw();
 
+    if (additiveBlend)
+      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    if (cullBackFaces)
+      glDisable(GL_CULL_FACE);
+
     if (isTransparent)
-    {
       glDepthMask(GL_TRUE);
-      glDisable(GL_BLEND);
-    }
 
     if (wireframeMode)
-    {
       glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-    }
 
     shader->unbind();
   }

@@ -104,56 +104,56 @@ namespace mgl
     stbi_image_free(image);
   }
 
-  void TextureCubeMap::bind() const
-  {
-    glBindTexture(GL_TEXTURE_CUBE_MAP, id);
-  }
+  ///////////////////////////////////////////////////////////////// TextureCubeMap
 
-  void TextureCubeMap::unbind() const
-  {
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-  }
+  void TextureCubeMap::bind() const { glBindTexture(GL_TEXTURE_CUBE_MAP, id); }
 
-  void TextureCubeMap::load(const std::vector<std::string> &faces)
+  void TextureCubeMap::unbind() const { glBindTexture(GL_TEXTURE_CUBE_MAP, 0); }
+
+  struct CubemapData
+  {
+    const char *id;
+    const GLenum target;
+  };
+
+  static const CubemapData CUBEMAP_TEXTURES[] = {
+      {"px", GL_TEXTURE_CUBE_MAP_POSITIVE_X},
+      {"nx", GL_TEXTURE_CUBE_MAP_NEGATIVE_X},
+      {"py", GL_TEXTURE_CUBE_MAP_POSITIVE_Y},
+      {"ny", GL_TEXTURE_CUBE_MAP_NEGATIVE_Y},
+      {"pz", GL_TEXTURE_CUBE_MAP_POSITIVE_Z},
+      {"nz", GL_TEXTURE_CUBE_MAP_NEGATIVE_Z}};
+
+  void TextureCubeMap::loadCubeMap(const std::string &prefix, const std::string &suffix)
   {
     destroy();
     stbi_set_flip_vertically_on_load(false);
-
     glGenTextures(1, &id);
     glBindTexture(GL_TEXTURE_CUBE_MAP, id);
 
-    for (unsigned int i = 0; i < faces.size(); i++)
+    for (const auto &t : CUBEMAP_TEXTURES)
     {
+      std::string filename = prefix + t.id + suffix;
       int width, height, channels;
-      std::cout << "Loading image file " << faces[i] << "... ";
+      std::cout << "Loading cubemap file " << filename << "... ";
       unsigned char *image =
-          stbi_load(faces[i].c_str(), &width, &height, &channels, STBI_rgb_alpha);
+          stbi_load(filename.c_str(), &width, &height, &channels, STBI_rgb_alpha);
       if (image == nullptr)
       {
-        std::cout << "error." << std::endl;
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
         destroy();
-        throw std::runtime_error("Failed to load image.");
+        std::cout << "error." << std::endl;
+        throw std::runtime_error("Failed to load cube map image.");
       }
       else
       {
         std::cout << "ok. " << std::endl;
       }
-
-      glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL_RGBA, width, height,
-                   0, GL_RGBA, GL_UNSIGNED_BYTE, image);
-
+      glTexImage2D(t.target, 0, GL_RGBA, width, height, 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, image);
       stbi_image_free(image);
     }
-
-    glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
   }
 
-  ////////////////////////////////////////////////////////////////////////////////
 } // namespace mgl

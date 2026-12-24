@@ -68,11 +68,11 @@ public:
 private:
   const GLuint UBO_BP = 0;
 
-  GLint ModelMatrixId = -1;
   std::vector<std::unique_ptr<mgl::Mesh>> meshes;
-  std::unique_ptr<mgl::Mesh> skyboxMesh;
+  std::unique_ptr<mgl::Mesh> skyBoxMesh;
   std::unique_ptr<mgl::Camera> Camera;
-  std::unique_ptr<mgl::ShaderProgram> Shaders;
+  std::unique_ptr<mgl::ShaderProgram> ShaderPhong;
+  std::unique_ptr<mgl::ShaderProgram> ShaderFresnel;
   std::unique_ptr<mgl::ShaderProgram> SkyboxShader;
 
   // scene graph
@@ -97,7 +97,7 @@ private:
   void createSceneGraph();
   void createCamera();
   void createLights();
-  void updateLights(GLuint shaderID, glm::vec3 cameraPos);
+  void updateLights(mgl::ShaderProgram *shader, const glm::vec3 &cameraPos);
   void createTextures();
   void createSkybox();
   void drawScene();
@@ -109,13 +109,12 @@ void MyApp::createMeshes()
 {
   std::vector<std::string> mesh_files = {
       "woodenCoaster.obj",
-      "beermug2.obj",
+      "beerFoam.obj",
       "beerLiquid.obj",
-      "beerFoam.obj"};
+      "beerMug.obj"};
 
-  skyboxMesh = std::make_unique<mgl::Mesh>();
-  skyboxMesh->create(assetsDir + "cube.obj");
-
+  skyBoxMesh = std::make_unique<mgl::Mesh>();
+  skyBoxMesh->create(assetsDir + "cube.obj");
   for (const std::string &mesh_file : mesh_files)
   {
     std::string mesh_fullname = assetsDir + mesh_file;
@@ -131,44 +130,70 @@ void MyApp::createMeshes()
 
 void MyApp::createShaderPrograms()
 {
-  Shaders = std::make_unique<mgl::ShaderProgram>();
-  Shaders->addShader(GL_VERTEX_SHADER, "vsteste.glsl");
-  Shaders->addShader(GL_FRAGMENT_SHADER, "fsteste.glsl");
-
-  Shaders->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
-
   bool hasAnyNormals = false;
   bool hasAnyTexcoords = false;
 
   for (const auto &mesh : meshes)
   {
     if (mesh->hasNormals())
-    {
       hasAnyNormals = true;
-    }
     if (mesh->hasTexcoords())
-    {
       hasAnyTexcoords = true;
-    }
   }
 
+  auto addLightUniforms = [](mgl::ShaderProgram *shader)
+  {
+    shader->addUniform("viewPos");
+    shader->addUniform("baseColor");
+    shader->addUniform("shininess");
+
+    shader->addUniform("dirLight.direction");
+    shader->addUniform("dirLight.ambient");
+    shader->addUniform("dirLight.diffuse");
+    shader->addUniform("dirLight.specular");
+
+    shader->addUniform("pointLight.position");
+    shader->addUniform("pointLight.ambient");
+    shader->addUniform("pointLight.diffuse");
+    shader->addUniform("pointLight.specular");
+    shader->addUniform("pointLight.constant");
+    shader->addUniform("pointLight.linear");
+    shader->addUniform("pointLight.quadratic");
+  };
+
+  ShaderPhong = std::make_unique<mgl::ShaderProgram>();
+  ShaderPhong->addShader(GL_VERTEX_SHADER, "phong-vs.glsl");
+  ShaderPhong->addShader(GL_FRAGMENT_SHADER, "phong-fs.glsl");
+
+  ShaderPhong->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
   if (hasAnyNormals)
-  {
-    Shaders->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);
-  }
-
+    ShaderPhong->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);
   if (hasAnyTexcoords)
-  {
-    Shaders->addAttribute(mgl::TEXCOORD_ATTRIBUTE, mgl::Mesh::TEXCOORD);
-  }
+    ShaderPhong->addAttribute(mgl::TEXCOORD_ATTRIBUTE, mgl::Mesh::TEXCOORD);
 
-  Shaders->addUniform(mgl::MODEL_MATRIX);
-  Shaders->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
-  Shaders->addUniform("baseColor");
-  Shaders->addUniform("isTransparent");
-  Shaders->create();
+  ShaderPhong->addUniform(mgl::MODEL_MATRIX);
+  ShaderPhong->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+  addLightUniforms(ShaderPhong.get());
+  ShaderPhong->create();
 
-  ModelMatrixId = Shaders->Uniforms[mgl::MODEL_MATRIX].index;
+  ShaderFresnel = std::make_unique<mgl::ShaderProgram>();
+  ShaderFresnel->addShader(GL_VERTEX_SHADER, "fresnel-vs.glsl");
+  ShaderFresnel->addShader(GL_FRAGMENT_SHADER, "fresnel-fs.glsl");
+
+  ShaderFresnel->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
+  if (hasAnyNormals)
+    ShaderFresnel->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);
+  if (hasAnyTexcoords)
+    ShaderFresnel->addAttribute(mgl::TEXCOORD_ATTRIBUTE, mgl::Mesh::TEXCOORD);
+
+  ShaderFresnel->addUniform(mgl::MODEL_MATRIX);
+  ShaderFresnel->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+  addLightUniforms(ShaderFresnel.get());
+  ShaderFresnel->addUniform("skyBox");
+  ShaderFresnel->addUniform("refractiveIndex");
+  ShaderFresnel->addUniform("f0");
+  ShaderFresnel->addUniform("alpha");
+  ShaderFresnel->create();
 
   SkyboxShader = std::make_unique<mgl::ShaderProgram>();
   SkyboxShader->addShader(GL_VERTEX_SHADER, "skybox-vs.glsl");
@@ -183,58 +208,70 @@ void MyApp::createShaderPrograms()
 
 void MyApp::createSceneGraph()
 {
-  root = std::make_unique<SceneNode>(meshes[0].get(), Shaders.get());
+  root = std::make_unique<SceneNode>(meshes[0].get(), ShaderPhong.get()); // woodenCoaster
 
-  for (size_t i = 1; i < meshes.size(); i++)
-  {
-    auto node = std::make_unique<SceneNode>(meshes[i].get(), Shaders.get());
-    SceneNode *rawPtr = root->addChild(std::move(node));
-    pieceNodes.push_back(rawPtr);
-  }
+  SceneNode *rawPtr;
+
+  std::unique_ptr<SceneNode> beerFoam = std::make_unique<SceneNode>(meshes[1].get(), ShaderPhong.get());
+  rawPtr = root->addChild(std::move(beerFoam));
+  pieceNodes.push_back(rawPtr);
+
+  std::unique_ptr<SceneNode> beerLiquid = std::make_unique<SceneNode>(meshes[2].get(), ShaderFresnel.get());
+  rawPtr = root->addChild(std::move(beerLiquid));
+  pieceNodes.push_back(rawPtr);
+
+  std::unique_ptr<SceneNode> beerMug = std::make_unique<SceneNode>(meshes[3].get(), ShaderFresnel.get());
+  rawPtr = root->addChild(std::move(beerMug));
+  pieceNodes.push_back(rawPtr);
 
   // BOX CONFIGURATION
-
-  pieceNodes[0]->boxConfiguration = {// beermug2
-                                     glm::vec3(0.0f, 100.0f, 0.0f)};
-
-  pieceNodes[1]->boxConfiguration = {// beerLiquid
-                                     glm::vec3(0.0f, 100.0f, 0.0f)};
-
-  pieceNodes[2]->boxConfiguration = {// beerFoam
-                                     glm::vec3(0.0f, 100.0f, 0.0f)};
+  pieceNodes[0]->boxConfiguration = {glm::vec3(0.0f, 100.0f, 0.0f)}; // beerFoam
+  pieceNodes[1]->boxConfiguration = {glm::vec3(0.0f, 100.0f, 0.0f)}; // beerLiquid
+  pieceNodes[2]->boxConfiguration = {glm::vec3(0.0f, 100.0f, 0.0f)}; // beerMug
 
   // KANGAROO CONFIGURATION (first)
-
-  pieceNodes[0]->kangarooConfiguration = {// beermug2
-                                          glm::vec3(0.0f, 15.0f, 0.0f),
-                                          glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
-
-  pieceNodes[1]->kangarooConfiguration = {// beerLiquid
-                                          glm::vec3(0.0f, 10.0f, 0.0f),
-                                          glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
-
-  pieceNodes[2]->kangarooConfiguration = {// beerFoam
-                                          glm::vec3(0.0f, 10.0f, 0.0f),
-                                          glm::quat(1.0f, 0.0f, 0.0f, 0.0f)};
+  pieceNodes[0]->kangarooConfiguration = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerFoam
+  pieceNodes[1]->kangarooConfiguration = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerLiquid
+  pieceNodes[2]->kangarooConfiguration = {glm::vec3(0.0f, 15.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerMug
 
   // FLAGS
-  pieceNodes[0]->isTransparent = true;
+  //pieceNodes[1]->isTransparent = true; // beerLiquid
+  pieceNodes[2]->isTransparent = true; // beerMug
+
+  pieceNodes[2]->isTransparent = true; // beerMug
+  pieceNodes[2]->cullBackFaces = true;
+  pieceNodes[2]->additiveBlend = false;
 
   // TRANSFORMATIONS
   root->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(250.0f, 50.0f, 250.0f));
-  pieceNodes[0]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1000.0f, 1000.0f, 1000.0f));
-  pieceNodes[1]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(990.0f, 990.0f, 990.0f));
-  pieceNodes[2]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1000.0f, 1000.0f, 1000.0f));
+  pieceNodes[0]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1000.0f, 1000.0f, 1000.0f)); // beerFoam
+  pieceNodes[1]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(990.0f, 990.0f, 990.0f));    // beerLiquid
+  pieceNodes[2]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1000.0f, 1000.0f, 1000.0f)); // beerMug
 
   // LIGHTS
-  pieceNodes[0]->baseColor = glm::vec3(0.8f, 0.9f, 1.0f);   // Vidro ligeiramente azulado
-  pieceNodes[1]->baseColor = glm::vec3(0.95f, 0.65f, 0.1f); // Cerveja âmbar
-  pieceNodes[2]->baseColor = glm::vec3(1.0f, 0.98f, 0.90f); // Espuma branco-creme
+  pieceNodes[0]->baseColor = glm::vec3(0.96f, 0.94f, 0.88f); // beerFoam
+  pieceNodes[0]->shininess = 8.0f;
+
+  pieceNodes[1]->baseColor = glm::vec3(0.95f, 0.65f, 0.1f); // beerLiquid
+  pieceNodes[1]->shininess = 64.0f;
+
+  pieceNodes[2]->baseColor = glm::vec3(0.55f, 0.62f, 0.70f); // beerMug
+  pieceNodes[2]->shininess = 64.0f;
+
+  // OBJECT PROPERTIES
+  pieceNodes[1]->refractiveIndex = 1.33f; // beerLiquid
+  pieceNodes[1]->baseReflectivity = 0.01f;
+  pieceNodes[1]->alpha = 0.90f;
+
+  pieceNodes[2]->refractiveIndex = 1.50f; // beerMug
+  pieceNodes[2]->baseReflectivity = 0.16f;
+  pieceNodes[2]->alpha = 0.12f;
 
   // TEMPORARY
-  pieceNodes[0]->baseColor = glm::vec3(0.92f, 0.45f, 0.15f);
-  pieceNodes[0]->wireframeMode = false; // beermug2
   pieceNodes[1]->wireframeMode = false; // beerLiquid
+  pieceNodes[2]->wireframeMode = false; // beerMug
+
+  //pieceNodes[1]->active = false;
 }
 
 ///////////////////////////////////////////////////////////////////////// CAMERA
@@ -269,39 +306,35 @@ void MyApp::createLights()
   pointLight.quadratic = 0.0075f;
 }
 
-void MyApp::updateLights(GLuint shaderID, glm::vec3 cameraPos)
+void MyApp::updateLights(mgl::ShaderProgram *shader, const glm::vec3 &cameraPos)
 {
-  glUseProgram(shaderID);
+  shader->bind();
 
-  // Posição da câmara (necessária para o cálculo do specular no Blinn-Phong)
-  glUniform3fv(glGetUniformLocation(shaderID, "viewPos"), 1, &cameraPos[0]);
+  glUniform3fv(shader->Uniforms["viewPos"].index, 1, &cameraPos[0]);
 
   // Luz Direcional
-  glUniform3fv(glGetUniformLocation(shaderID, "dirLight.direction"), 1, &dirLight.direction[0]);
-  glUniform3fv(glGetUniformLocation(shaderID, "dirLight.ambient"), 1, &dirLight.ambient[0]);
-  glUniform3fv(glGetUniformLocation(shaderID, "dirLight.diffuse"), 1, &dirLight.diffuse[0]);
-  glUniform3fv(glGetUniformLocation(shaderID, "dirLight.specular"), 1, &dirLight.specular[0]);
+  glUniform3fv(shader->Uniforms["dirLight.direction"].index, 1, &dirLight.direction[0]);
+  glUniform3fv(shader->Uniforms["dirLight.ambient"].index, 1, &dirLight.ambient[0]);
+  glUniform3fv(shader->Uniforms["dirLight.diffuse"].index, 1, &dirLight.diffuse[0]);
+  glUniform3fv(shader->Uniforms["dirLight.specular"].index, 1, &dirLight.specular[0]);
 
   // Luz Pontual
-  glUniform3fv(glGetUniformLocation(shaderID, "pointLight.position"), 1, &pointLight.position[0]);
-  glUniform3fv(glGetUniformLocation(shaderID, "pointLight.ambient"), 1, &pointLight.ambient[0]);
-  glUniform3fv(glGetUniformLocation(shaderID, "pointLight.diffuse"), 1, &pointLight.diffuse[0]);
-  glUniform3fv(glGetUniformLocation(shaderID, "pointLight.specular"), 1, &pointLight.specular[0]);
-  glUniform1f(glGetUniformLocation(shaderID, "pointLight.constant"), pointLight.constant);
-  glUniform1f(glGetUniformLocation(shaderID, "pointLight.linear"), pointLight.linear);
-  glUniform1f(glGetUniformLocation(shaderID, "pointLight.quadratic"), pointLight.quadratic);
+  glUniform3fv(shader->Uniforms["pointLight.position"].index, 1, &pointLight.position[0]);
+  glUniform3fv(shader->Uniforms["pointLight.ambient"].index, 1, &pointLight.ambient[0]);
+  glUniform3fv(shader->Uniforms["pointLight.diffuse"].index, 1, &pointLight.diffuse[0]);
+  glUniform3fv(shader->Uniforms["pointLight.specular"].index, 1, &pointLight.specular[0]);
+  glUniform1f(shader->Uniforms["pointLight.constant"].index, pointLight.constant);
+  glUniform1f(shader->Uniforms["pointLight.linear"].index, pointLight.linear);
+  glUniform1f(shader->Uniforms["pointLight.quadratic"].index, pointLight.quadratic);
+
+  shader->unbind();
 }
 
 void MyApp::createTextures()
 {
 
   cubemap = new mgl::TextureCubeMap();
-  cubemap->load({assetsDir + "px.png",
-                 assetsDir + "nx.png",
-                 assetsDir + "py.png",
-                 assetsDir + "ny.png",
-                 assetsDir + "pz.png",
-                 assetsDir + "nz.png"});
+  cubemap->loadCubeMap(assetsDir, ".png");
 
   cubeSampler = new mgl::LinearSampler();
   cubeSampler->setWrapMode(GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
@@ -330,20 +363,20 @@ void MyApp::drawScene()
   {
     envMapInfo->updateShader(SkyboxShader.get());
   }
-  if (skyboxMesh)
+  if (skyBoxMesh)
   {
-    skyboxMesh->draw();
+    skyBoxMesh->draw();
   }
   SkyboxShader->unbind();
 
   glDepthMask(GL_TRUE);
-  glEnable(GL_BLEND);
+  glEnable(GL_BLEND); // Ajusta o nome dos ficheiros se for diferente
   glEnable(GL_CULL_FACE);
   glEnable(GL_DEPTH_TEST);
 
-  // --- OBJETOS DA CENA ---
   glm::vec3 cameraPos = cameras[activeCamera].getPosition();
-  updateLights(Shaders->ProgramId, cameraPos);
+  updateLights(ShaderPhong.get(), cameraPos);
+  updateLights(ShaderFresnel.get(), cameraPos);
 
   if (root)
   {
@@ -362,10 +395,9 @@ void MyApp::initCallback(GLFWwindow *win [[maybe_unused]])
   createLights();
   createTextures();
 
-  // DEBUG
   glEnable(GL_BLEND);
-  glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
   glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+  glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 }
 
 void MyApp::displayCallback(GLFWwindow *win [[maybe_unused]],
