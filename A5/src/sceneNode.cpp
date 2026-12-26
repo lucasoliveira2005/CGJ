@@ -3,20 +3,20 @@
 SceneNode::SceneNode(mgl::Mesh *m, mgl::ShaderProgram *s)
     : mesh(m), shader(s) {}
 
-void SceneNode::toggleConfiguration(bool iskangarooConfiguration)
+void SceneNode::toggleConfiguration(bool isconfiguration1)
 {
-  if (iskangarooConfiguration)
+  if (isconfiguration1)
   {
-    modelMatrix = kangarooConfiguration.toMatrix();
+    modelMatrix = configuration1.toMatrix();
   }
   else
   {
-    modelMatrix = boxConfiguration.toMatrix();
+    modelMatrix = configuration2.toMatrix();
   }
 
   for (const auto &child : children)
   {
-    child->toggleConfiguration(iskangarooConfiguration);
+    child->toggleConfiguration(isconfiguration1);
   }
 }
 
@@ -45,8 +45,8 @@ void SceneNode::updateAnimation(float elapsed)
     if (mesh != nullptr)
     {
       PiecePose currentPose;
-      currentPose.position = glm::mix(boxConfiguration.position, kangarooConfiguration.position, animT);
-      currentPose.rotation = glm::slerp(boxConfiguration.rotation, kangarooConfiguration.rotation, animT);
+      currentPose.position = glm::mix(configuration2.position, configuration1.position, animT);
+      currentPose.rotation = glm::slerp(configuration2.rotation, configuration1.rotation, animT);
 
       modelMatrix = currentPose.toMatrix();
     }

@@ -71,6 +71,7 @@ private:
   std::vector<std::unique_ptr<mgl::Mesh>> meshes;
   std::unique_ptr<mgl::Mesh> skyBoxMesh;
   std::unique_ptr<mgl::Camera> Camera;
+  std::unique_ptr<mgl::ShaderProgram> ShaderNoise;
   std::unique_ptr<mgl::ShaderProgram> ShaderPhong;
   std::unique_ptr<mgl::ShaderProgram> ShaderFresnel;
   std::unique_ptr<mgl::ShaderProgram> SkyboxShader;
@@ -144,7 +145,6 @@ void MyApp::createShaderPrograms()
   auto addLightUniforms = [](mgl::ShaderProgram *shader)
   {
     shader->addUniform("viewPos");
-    shader->addUniform("baseColor");
     shader->addUniform("shininess");
 
     shader->addUniform("dirLight.direction");
@@ -161,6 +161,21 @@ void MyApp::createShaderPrograms()
     shader->addUniform("pointLight.quadratic");
   };
 
+  ShaderNoise = std::make_unique<mgl::ShaderProgram>();
+  ShaderNoise->addShader(GL_VERTEX_SHADER, "phong-vs.glsl");
+  ShaderNoise->addShader(GL_FRAGMENT_SHADER, "simplexNoise-fs.glsl");
+
+  ShaderNoise->addAttribute(mgl::POSITION_ATTRIBUTE, mgl::Mesh::POSITION);
+  if (hasAnyNormals)
+    ShaderNoise->addAttribute(mgl::NORMAL_ATTRIBUTE, mgl::Mesh::NORMAL);
+  if (hasAnyTexcoords)
+    ShaderNoise->addAttribute(mgl::TEXCOORD_ATTRIBUTE, mgl::Mesh::TEXCOORD);
+
+  ShaderNoise->addUniform(mgl::MODEL_MATRIX);
+  ShaderNoise->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+  addLightUniforms(ShaderNoise.get());
+  ShaderNoise->create();
+
   ShaderPhong = std::make_unique<mgl::ShaderProgram>();
   ShaderPhong->addShader(GL_VERTEX_SHADER, "phong-vs.glsl");
   ShaderPhong->addShader(GL_FRAGMENT_SHADER, "phong-fs.glsl");
@@ -173,6 +188,7 @@ void MyApp::createShaderPrograms()
 
   ShaderPhong->addUniform(mgl::MODEL_MATRIX);
   ShaderPhong->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
+  ShaderPhong->addUniform("baseColor");
   addLightUniforms(ShaderPhong.get());
   ShaderPhong->create();
 
@@ -189,6 +205,7 @@ void MyApp::createShaderPrograms()
   ShaderFresnel->addUniform(mgl::MODEL_MATRIX);
   ShaderFresnel->addUniformBlock(mgl::CAMERA_BLOCK, UBO_BP);
   addLightUniforms(ShaderFresnel.get());
+  ShaderFresnel->addUniform("baseColor");
   ShaderFresnel->addUniform("skyBox");
   ShaderFresnel->addUniform("refractiveIndex");
   ShaderFresnel->addUniform("f0");
@@ -208,7 +225,7 @@ void MyApp::createShaderPrograms()
 
 void MyApp::createSceneGraph()
 {
-  root = std::make_unique<SceneNode>(meshes[0].get(), ShaderPhong.get()); // woodenCoaster
+  root = std::make_unique<SceneNode>(meshes[0].get(), ShaderNoise.get()); // woodenCoaster
 
   SceneNode *rawPtr;
 
@@ -224,15 +241,13 @@ void MyApp::createSceneGraph()
   rawPtr = root->addChild(std::move(beerMug));
   pieceNodes.push_back(rawPtr);
 
-  // BOX CONFIGURATION
-  pieceNodes[0]->boxConfiguration = {glm::vec3(0.0f, 100.0f, 0.0f)}; // beerFoam
-  pieceNodes[1]->boxConfiguration = {glm::vec3(0.0f, 100.0f, 0.0f)}; // beerLiquid
-  pieceNodes[2]->boxConfiguration = {glm::vec3(0.0f, 100.0f, 0.0f)}; // beerMug
+  pieceNodes[0]->configuration1 = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerFoam
+  pieceNodes[1]->configuration1 = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerLiquid
+  pieceNodes[2]->configuration1 = {glm::vec3(0.0f, 15.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerMug
 
-  // KANGAROO CONFIGURATION (first)
-  pieceNodes[0]->kangarooConfiguration = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerFoam
-  pieceNodes[1]->kangarooConfiguration = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerLiquid
-  pieceNodes[2]->kangarooConfiguration = {glm::vec3(0.0f, 15.0f, 0.0f), glm::quat(1.0f, 0.0f, 0.0f, 0.0f)}; // beerMug
+  pieceNodes[0]->configuration2 = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(0.0f, 0.0f, 1.0f, 0.0f)}; // beerFoam
+  pieceNodes[1]->configuration2 = {glm::vec3(0.0f, 10.0f, 0.0f), glm::quat(0.0f, 0.0f, 1.0f, 0.0f)}; // beerLiquid
+  pieceNodes[2]->configuration2 = {glm::vec3(0.0f, 15.0f, 0.0f), glm::quat(0.0f, 0.0f, 1.0f, 0.0f)}; // beerMug
 
   // FLAGS
   //pieceNodes[1]->isTransparent = true; // beerLiquid
@@ -244,11 +259,18 @@ void MyApp::createSceneGraph()
 
   // TRANSFORMATIONS
   root->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(250.0f, 50.0f, 250.0f));
-  pieceNodes[0]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1000.0f, 1000.0f, 1000.0f)); // beerFoam
-  pieceNodes[1]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(990.0f, 990.0f, 990.0f));    // beerLiquid
-  pieceNodes[2]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1000.0f, 1000.0f, 1000.0f)); // beerMug
+  pieceNodes[0]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(2000.0f, 2000.0f, 2000.0f)); // beerFoam
+  pieceNodes[1]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(1990.0f, 1590.0f, 1990.0f)); // beerLiquid
+  pieceNodes[2]->transformMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(2000.0f, 2000.0f, 2000.0f)); // beerMug
+
+  root->modelMatrix = root->configuration1.toMatrix();                    // woodenCoaster
+  pieceNodes[0]->modelMatrix = pieceNodes[0]->configuration1.toMatrix();  // beerFoam
+  pieceNodes[1]->modelMatrix = pieceNodes[1]->configuration1.toMatrix();  // beerLiquid
+  pieceNodes[2]->modelMatrix = pieceNodes[2]->configuration1.toMatrix();  // beerMug
 
   // LIGHTS
+  root->shininess = 8.0f;
+
   pieceNodes[0]->baseColor = glm::vec3(0.96f, 0.94f, 0.88f); // beerFoam
   pieceNodes[0]->shininess = 8.0f;
 
@@ -271,7 +293,9 @@ void MyApp::createSceneGraph()
   pieceNodes[1]->wireframeMode = false; // beerLiquid
   pieceNodes[2]->wireframeMode = false; // beerMug
 
+  //pieceNodes[0]->active = false;
   //pieceNodes[1]->active = false;
+  //pieceNodes[2]->active = false;
 }
 
 ///////////////////////////////////////////////////////////////////////// CAMERA
@@ -377,6 +401,7 @@ void MyApp::drawScene()
   glm::vec3 cameraPos = cameras[activeCamera].getPosition();
   updateLights(ShaderPhong.get(), cameraPos);
   updateLights(ShaderFresnel.get(), cameraPos);
+  updateLights(ShaderNoise.get(), cameraPos);
 
   if (root)
   {
@@ -482,14 +507,14 @@ void MyApp::keyCallback(GLFWwindow *win [[maybe_unused]],
   else if (key == GLFW_KEY_LEFT)
   {
     if (action == GLFW_PRESS)
-      root->setAnimationDirection(-1); // box direction
+      root->setAnimationDirection(1); // config2 direction
     else if (action == GLFW_RELEASE)
       root->setAnimationDirection(0);
   }
   else if (key == GLFW_KEY_RIGHT)
   {
     if (action == GLFW_PRESS)
-      root->setAnimationDirection(1); // pickagram direction
+      root->setAnimationDirection(-1); // config1 direction
     else if (action == GLFW_RELEASE)
       root->setAnimationDirection(0);
   }

@@ -37,8 +37,8 @@ public:
   glm::mat4 transformMatrix = glm::mat4(1.0f);
   glm::vec3 baseColor = glm::vec3(1.0f);
 
-  PiecePose boxConfiguration;
-  PiecePose kangarooConfiguration;
+  PiecePose configuration2;
+  PiecePose configuration1;
 
   bool isTransparent = false;
   bool cullBackFaces = false;
